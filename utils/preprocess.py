@@ -5,8 +5,10 @@ import torch
 RADIUS = 900
 GRID_SIZE = 4
 INPUT_SIZE = 224
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
+# tf_mobilenetv3_small_100 expects Inception-style normalization (timm's
+# IMAGENET_INCEPTION_MEAN/STD), not the torchvision ImageNet values.
+NORMALIZATION_MEAN = (0.5, 0.5, 0.5)
+NORMALIZATION_STD = (0.5, 0.5, 0.5)
 
 def circular_crop(image, radius=RADIUS):
     h, w = image.shape[:2]
@@ -51,8 +53,8 @@ def resize_image(image, input_size=INPUT_SIZE):
 
 def image_to_tensor(image):
     tensor = torch.from_numpy(image.copy()).permute(2, 0, 1).float() / 255.0
-    mean = tensor.new_tensor(IMAGENET_MEAN)[:, None, None]
-    std = tensor.new_tensor(IMAGENET_STD)[:, None, None]
+    mean = tensor.new_tensor(NORMALIZATION_MEAN)[:, None, None]
+    std = tensor.new_tensor(NORMALIZATION_STD)[:, None, None]
     return (tensor - mean) / std
 
 def load_prepared_image(path):
@@ -67,6 +69,6 @@ def load_prepared_image(path):
 
 def normalize_images(images):
     images = images.float() / 255.0
-    mean = images.new_tensor(IMAGENET_MEAN)[:, None, None]
-    std = images.new_tensor(IMAGENET_STD)[:, None, None]
+    mean = images.new_tensor(NORMALIZATION_MEAN)[:, None, None]
+    std = images.new_tensor(NORMALIZATION_STD)[:, None, None]
     return (images - mean) / std

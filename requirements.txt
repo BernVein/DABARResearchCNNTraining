@@ -63,6 +63,7 @@ setuptools==78.1.0
 six==1.17.0
 stack-data==0.6.3
 sympy==1.14.0
+timm
 torch==2.14.1+cu130
 torchvision==0.29.1+cu130
 tornado==6.5.10

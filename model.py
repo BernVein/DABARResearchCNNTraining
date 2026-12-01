@@ -1,9 +1,6 @@
+import timm
 import torch
 from torch import nn
-from torchvision.models import (
-    MobileNet_V3_Small_Weights,
-    mobilenet_v3_small,
-)
 
 
 class RawMatCNN(nn.Module):
@@ -12,20 +9,18 @@ class RawMatCNN(nn.Module):
 
         if num_outputs < 1:
             raise ValueError("num_outputs must be positive")
-
-        backbone = mobilenet_v3_small(
-            weights=MobileNet_V3_Small_Weights.DEFAULT,
+        # https://huggingface.co/timm/tf_mobilenetv3_small_100.in1k
+        # https://github.com/huggingface/pytorch-image-models?tab=Apache-2.0-1-ov-file
+        # MobileNetV3-Small with Google's TensorFlow weights (Apache-2.0),
+        # ported by timm. num_classes=0 returns pooled, flattened features.
+        self.encoder = timm.create_model(
+            "tf_mobilenetv3_small_100",
+            pretrained=True,
+            num_classes=0,
         )
-        first_classifier = backbone.classifier[0]
-        if not isinstance(first_classifier, nn.Linear):
-            raise TypeError("Expected the first classifier layer to be Linear")
-        feature_size = first_classifier.in_features
+        # Width after the 1x1 conv_head: 1024, not torchvision's 576.
+        feature_size = self.encoder.head_hidden_size
 
-        self.encoder = nn.Sequential(
-            backbone.features,
-            backbone.avgpool,
-            nn.Flatten(1),
-        )
         self.encoder.requires_grad_(False)
         self.encoder.eval()
 

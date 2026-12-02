@@ -9,9 +9,9 @@ from dataset import RawMaterialDataset
 from model import RawMatCNN
 from utils.preprocess import (
     GRID_SIZE,
-    IMAGENET_MEAN,
-    IMAGENET_STD,
     INPUT_SIZE,
+    NORMALIZATION_MEAN,
+    NORMALIZATION_STD,
     RADIUS,
     normalize_images,
 )
@@ -170,8 +170,8 @@ def train():
                 "input_size": INPUT_SIZE,
                 "grid_size": GRID_SIZE,
                 "crop_radius": RADIUS,
-                "normalization_mean": IMAGENET_MEAN,
-                "normalization_std": IMAGENET_STD,
+                "normalization_mean": NORMALIZATION_MEAN,
+                "normalization_std": NORMALIZATION_STD,
                 "train_records": train_data.images.to_dict("records"),
                 "validation_records": val_data.images.to_dict("records"),
                 "seed": SEED,

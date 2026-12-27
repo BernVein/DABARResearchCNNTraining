@@ -1,13 +1,20 @@
+import random
 from pathlib import Path
 from typing import Literal
 
+import cv2
 import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
+from utils.augment import AUGMENTS, training_copy_names
 from utils.labels import infer_label_keys, parse_label
 from utils.preprocess import GRID_SIZE, load_prepared_image
+
+# One OpenCV thread per process: parallel loading comes from DataLoader
+# workers, and extra threads per worker only fight over the CPU.
+cv2.setNumThreads(1)
 
 
 class RawMaterialDataset(Dataset):
@@ -53,32 +60,47 @@ class RawMaterialDataset(Dataset):
                 for index, name in enumerate(self.label_keys)
             }
         else:
-            # Regression parses labels such as R5 S0.
+            # Regression parses labels such as rice_hull_10 salt_10
             self.label_keys = infer_label_keys(df["label"])
 
         # Select the requested split after establishing the output order.
+        # One row per photo; the checkpoint stores these records.
         self.images = df.loc[df["split"] == split].reset_index(drop=True)
 
+        # Each epoch shows every training photo once plain and in len(AUGMENTS)
+        # augmented slots. Each slot loads a copy drawn at random, every time it
+        # is loaded, from the photo's small edits and lamp copies
+        # (prepare_dataset.py), so over the epochs the model sees many lamps.
+        # Validation and testing photos are shown once, plain.
+        slots = 1 + len(AUGMENTS) if split == "training" else 1
+        self.samples = [
+            (row, slot)
+            for row in range(len(self.images))
+            for slot in range(slots)
+        ]
+
     def __len__(self):
-        return len(self.images)
+        return len(self.samples)
 
     def __getitem__(self, idx):
-        record = self.images.iloc[idx]
+        row, slot = self.samples[idx]
+        record = self.images.iloc[row]
         stem = Path(record["image_path"]).stem
+        name = stem if slot == 0 else random.choice(training_copy_names(stem))
 
         folder = (
             self.prepared_root
             / record["label"]
             / record["batch"]
-            / stem
+            / name
         )
 
         whole = load_prepared_image(
-            folder / f"{stem}_full_resized.png"
+            folder / f"{name}_full_resized.png"
         )
 
         patches = torch.stack([
-            load_prepared_image(folder / f"{stem}_p{i}.png")
+            load_prepared_image(folder / f"{name}_p{i}.png")
             for i in range(1, GRID_SIZE ** 2 + 1)
         ])
 
